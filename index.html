@@ -412,6 +412,13 @@ body.travado{overflow:hidden}
 /* Demo */
 .demoart{display:block; width:256px; max-width:80%; height:auto; margin:18px auto 6px; image-rendering:pixelated}
 .demolink{font-family:var(--f-mono); color:var(--cyan); white-space:nowrap}
+.creditos{margin:28px auto 4px; padding-top:20px; border-top:1px solid var(--line); max-width:46ch; font-family:var(--f-mono); font-size:.9rem; line-height:1.9; color:var(--ink)}
+.creditos .cr-titulo{font-family:var(--f-display); font-size:1.25rem; font-weight:800; color:var(--amber); margin:2px 0 6px}
+.creditos .cr-sub{color:var(--muted); font-size:.8rem; line-height:1.6; margin-top:6px}
+.creditos > *{opacity:0; animation:crSobe .6s ease forwards}
+#s-end:not([hidden]) .creditos > :nth-child(n){animation-delay:calc(var(--i, 0) * .25s + .6s)}
+@keyframes crSobe{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+@media (prefers-reduced-motion:reduce){.creditos > *{animation:none; opacity:1}}
 @media (max-width:560px){ .demolink{white-space:normal; overflow-wrap:anywhere} }
 .tagdemo{display:inline-block; margin-left:6px; padding:0 6px; border-radius:4px; background:var(--amber); color:#1d1300; font-size:.62rem; font-weight:800}
 
@@ -599,8 +606,19 @@ body.travado{overflow:hidden}
       <p class="eyebrow">Transmissão para a Terra</p>
       <h1 style="font-size:clamp(2.2rem,8vw,4rem); text-transform:uppercase; margin-top:6px">Núcleo <span style="color:var(--amber)">online</span></h1>
       <div class="endart" id="endArt"></div>
-      <p id="endText" style="color:var(--muted); max-width:60ch; margin:0 auto"></p>
+      <canvas class="demoart" style="width:384px" id="endCrew" width="128" height="20" aria-label="A tripulação acordada ao lado de Nova e do B1T"></canvas>
+      <div class="big-stars" id="endStars"></div>
+      <p id="endText" style="color:var(--muted); max-width:60ch; margin:8px auto 0"></p>
       <div class="actions" style="justify-content:center"><button class="btn primary" id="btnAvalFim">Avaliar o jogo · 1 min</button><button class="btn" data-go="map">Voltar à estação</button><button class="btn ghost" data-go="log">Registro de bordo</button></div>
+      <div class="creditos" aria-label="Créditos">
+        <p class="eyebrow">Créditos</p>
+        <p class="cr-titulo">Estação Ábaco</p>
+        <p>Pedro Oliveira · 2510339</p>
+        <p>Pedro Henrique · 2623946</p>
+        <p class="cr-sub">Orientação: Prof. Caio Marques</p>
+        <p class="cr-sub">Matemática Discreta · Projeto Aplicado · UNIFOR</p>
+        <p class="cr-sub">Elenco: Nova, B1T, Comandante Ada, Dra. Iris, Eng. Tomé, Pilota Kai, Prof. Lumen, ZIP e o vírus CAOS</p>
+      </div>
     </div>
   </section>
 
@@ -697,8 +715,8 @@ const armazenamento = {
   gravar(k, v) { memoria[k] = v; try { localStorage.setItem(k, v); } catch (e) {} },
 };
 const estado = (() => {
-  try { const s = JSON.parse(armazenamento.ler(CHAVE)); if (s && typeof s.estrelas === 'object') return { estrelas: s.estrelas, som: s.som !== false, pos: s.pos || null, intro: !!s.intro }; } catch (e) {}
-  return { estrelas: {}, som: true, pos: null, intro: false };
+  try { const s = JSON.parse(armazenamento.ler(CHAVE)); if (s && typeof s.estrelas === 'object') return { estrelas: s.estrelas, som: s.som !== false, pos: s.pos || null, intro: !!s.intro, final: !!s.final }; } catch (e) {}
+  return { estrelas: {}, som: true, pos: null, intro: false, final: false };
 })();
 const DEMO_RODADAS = 2, DEMO_MODS = [0, 1, 2], DEMO_OCIOSO = 90, DEMO_AVISO = 20;
 const demo = { ativo: false, backup: null, inicio: 0, ultimo: Date.now() };
@@ -1880,11 +1898,16 @@ $('#btnStoryNext').onclick = () => { if (iHist < HISTORIA.length - 1) { iHist++;
 function religarNucleo() {
   const est = MODULOS.reduce((s, m) => s + (estado.estrelas[m.id] || 0), 0);
   ir('end'); $('#endArt').innerHTML = sinalSVG(); sfx.fanfarra();
-  $('#endText').textContent = `Os 11 módulos voltaram a obedecer à matemática e o CAOS foi expulso da rede. A tripulação está acordando e o sinal de resgate já viaja para a Terra. O B1T registrou ${est} de ${MODULOS.length * 3} estrelas na sua ficha. Bom trabalho, cadete Nova.`;
+  $('#endStars').textContent = `${est} / ${MODULOS.length * 3} ★`;
+  $('#endText').textContent = `Os 11 módulos voltaram a obedecer à matemática e o CAOS foi apagado da rede. A tripulação acordou e o sinal de resgate já viaja para a Terra. Volte à estação para conversar com a equipe${est < MODULOS.length * 3 ? ' ou refazer módulos atrás das 3 estrelas' : ''}. Bom trabalho, cadete Nova.`;
+  const c = $('#endCrew').getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, 128, 20);
+  [['ada', 0], ['iris', 18], ['tome', 36], ['nova', 56], ['kai', 92], ['lumen', 110]].forEach(([pal, x]) => c.drawImage(sprite(pal, 'down', 0, false), x, 3));
+  desenharB1T(c, 74, 4, 0, 'down', true);
+  $$('#s-end .creditos > *').forEach((el, i) => el.style.setProperty('--i', i));
 }
 $('#btnReset').onclick = () => { $('#ovReset').hidden = false; $('#btnResetNo').focus(); };
 $('#btnResetNo').onclick = () => { $('#ovReset').hidden = true; };
-$('#btnResetYes').onclick = () => { estado.estrelas = {}; estado.pos = null; salvar(); sincronizarMundo(); $('#ovReset').hidden = true; renderLog(); };
+$('#btnResetYes').onclick = () => { estado.estrelas = {}; estado.pos = null; estado.final = false; salvar(); sincronizarMundo(); $('#ovReset').hidden = true; renderLog(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ovReset').hidden) $('#ovReset').hidden = true; });
 
 /* =====================================================================
@@ -1987,6 +2010,7 @@ const PALS = {
   tome: { ...PAL_BASE, h: '#2B2B33', H: '#4A4A58', s: '#E8B98F', S: '#C99A70', j: '#E0703A', J: '#B5542A' },
   kai: { ...PAL_BASE, h: '#C7432F', H: '#E8664F', s: '#F2C9A0', S: '#D9A77E', j: '#B9A4FF', J: '#8C76D9' },
   lumen: { ...PAL_BASE, h: '#3B2F5C', H: '#5A4A8A', s: '#8D5A3B', S: '#704428', j: '#5EE08A', J: '#3BAE62' },
+  ada: { ...PAL_BASE, h: '#E8E2D0', H: '#FFFFFF', s: '#B07850', S: '#8F5C3A', j: '#2E4A8A', J: '#F6B54A' },
   caos: { o: '#1B0B2E', p: '#7B3FC4', P: '#B98AFF', r: '#FF4F6B', k: '#1B0B2E' },
 };
 const misturaCiano = hex => { const n = parseInt(hex.slice(1), 16), m = (v, c) => Math.round(v * .55 + c * .45); return `rgb(${m(n >> 16, 77)},${m(n >> 8 & 255, 214)},${m(n & 255, 224)})`; };
@@ -2081,6 +2105,13 @@ function desenharObjeto(c, px, py, ch) {
     PX(c, '#8A5A2B', px + 2, py + 8, 12, 1);
     for (let i = 0; i < 8; i++) { PX(c, '#A8723A', px + 3 + i, py + 5 + Math.floor(i * 1.1)); PX(c, '#A8723A', px + 12 - i, py + 5 + Math.floor(i * 1.1)); }
     PX(c, '#1B1D2E', px + 6, py + 3, 4, 2); PX(c, '#F6B54A', px + 7, py + 3, 2, 1);
+  } else if (ch === 'P' && estado.final) {
+    sombra(c, px + 2, py + 13, 12);
+    PX(c, '#1B1D2E', px + 3, py, 10, 16); PX(c, '#1B1D2E', px + 2, py + 1, 12, 14);
+    PX(c, '#E6ECF5', px + 3, py + 1, 10, 14); PX(c, '#B8C2D8', px + 3, py + 12, 10, 3);
+    PX(c, '#26304F', px + 4, py + 2, 8, 9); PX(c, '#3A4670', px + 4, py + 9, 8, 2);
+    PX(c, 'rgba(181,244,248,.55)', px + 10, py + 1, 4, 11); PX(c, '#1B1D2E', px + 14, py + 1, 1, 11);
+    PX(c, '#5EE08A', px + 7, py + 13, 2, 1);
   } else if (ch === 'P') {
     sombra(c, px + 2, py + 13, 12);
     PX(c, '#1B1D2E', px + 3, py, 10, 16); PX(c, '#1B1D2E', px + 2, py + 1, 12, 14);
@@ -2171,10 +2202,10 @@ function desenharZip(c, x, y, t) {
   PX(c, '#F6B54A', x + 4, y + 10); PX(c, '#F6B54A', x + 11, y + 10);
 }
 let caosCv = null;
-function desenharCaos(c, x, y, t, glitch) {
+function desenharCaos(c, x, y, t, glitch, alfa = 1) {
   if (!caosCv) caosCv = compilar(CAOS_SPR, PALS.caos);
   const fl = Math.round(Math.sin(t * 3) * 1.5);
-  c.globalAlpha = .92;
+  c.globalAlpha = .92 * alfa;
   for (let k = 0; k < 4; k++) {
     const dx = glitch && Math.floor(t * 9 + k * 3) % 5 === 0 ? (k % 2 ? 2 : -2) : 0;
     c.drawImage(caosCv, 0, k * 4, 16, 4, x + dx, y + fl + k * 4, 16, 4);
@@ -2189,20 +2220,36 @@ function bolha(c, x, y, letra) {
 }
 
 /* ---------- personagens do mundo ---------- */
+const holoAtivo = () => !estado.final, crewAtiva = () => estado.final;
 const NPCS = [
-  { id: 'iris', x: 9, y: 19, dir: 'down', holo: true },
-  { id: 'tome', x: 20, y: 7, dir: 'down', holo: true },
-  { id: 'kai', x: 41, y: 19, dir: 'left', holo: true },
-  { id: 'lumen', x: 19, y: 32, dir: 'down', holo: true },
+  { id: 'iris', x: 9, y: 19, dir: 'down', holo: true, ativo: holoAtivo },
+  { id: 'tome', x: 20, y: 7, dir: 'down', holo: true, ativo: holoAtivo },
+  { id: 'kai', x: 41, y: 19, dir: 'left', holo: true, ativo: holoAtivo },
+  { id: 'lumen', x: 19, y: 32, dir: 'down', holo: true, ativo: holoAtivo },
   { id: 'zip', x: 21, y: 22, dir: 'down', tipo: 'zip', area: [19, 13, 28, 24] },
-  { id: 'caos', x: 38, y: 13, dir: 'down', tipo: 'caos', ativo: () => !modOk(6) },
+  { id: 'caos', x: 38, y: 13, dir: 'down', tipo: 'caos', ativo: () => !modOk(6) && !estado.final },
+  // tripulação de verdade: acorda quando o Núcleo é religado (pod = onde acorda, posto = onde fica depois)
+  { id: 'ada', pal: 'ada', real: true, x: 26, y: 21, dir: 'down', area: [19, 19, 28, 24], pod: [3, 23], ativo: crewAtiva },
+  { id: 'iris_r', pal: 'iris', real: true, x: 9, y: 19, dir: 'down', area: [2, 18, 17, 20], pod: [7, 23], ativo: crewAtiva },
+  { id: 'tome_r', pal: 'tome', real: true, x: 20, y: 7, dir: 'down', area: [12, 6, 35, 8], pod: [2, 25], ativo: crewAtiva },
+  { id: 'kai_r', pal: 'kai', real: true, x: 41, y: 19, dir: 'left', area: [31, 18, 45, 20], pod: [4, 25], ativo: crewAtiva },
+  { id: 'lumen_r', pal: 'lumen', real: true, x: 19, y: 32, dir: 'down', area: [13, 31, 35, 33], pod: [6, 25], ativo: crewAtiva },
 ];
-NPCS.forEach(n => Object.assign(n, { fx: n.x, fy: n.y, prog: 1, espera: 1 + Math.random() * 3 }));
+NPCS.forEach(n => Object.assign(n, { fx: n.x, fy: n.y, prog: 1, espera: 1 + Math.random() * 3, posto: [n.x, n.y, n.dir] }));
+const CREW = NPCS.filter(n => n.real);
+function posicionarCrew(noPod) {
+  CREW.forEach(n => {
+    const [x, y] = noPod ? n.pod : n.posto;
+    Object.assign(n, { x, y, fx: x, fy: y, prog: 1, dir: noPod ? 'down' : n.posto[2], espera: 1 + Math.random() * 3 });
+  });
+}
 const npcAtivo = n => !n.ativo || n.ativo();
 const QUEM = {
-  b1t: { nome: 'B1T', cor: '#1E8C96' }, nova: { nome: 'NOVA', cor: '#B5701A' }, caos: { nome: 'CAOS', cor: '#B4245A' }, sis: { nome: 'SISTEMA', cor: '#5A6592' },
-  iris: { nome: 'DRA. IRIS · HOLOGRAMA', cor: '#1E8C96' }, tome: { nome: 'ENG. TOMÉ · HOLOGRAMA', cor: '#B5542A' },
-  kai: { nome: 'PILOTA KAI · HOLOGRAMA', cor: '#6B4FC8' }, lumen: { nome: 'PROF. LUMEN · HOLOGRAMA', cor: '#2D8A4E' }, zip: { nome: 'ZIP', cor: '#5A6592' },
+  b1t: { nome: 'B1T', cor: '#1E8C96' }, nova: { nome: 'NOVA', cor: '#B5701A', pal: 'nova' }, caos: { nome: 'CAOS', cor: '#B4245A' }, sis: { nome: 'SISTEMA', cor: '#5A6592' },
+  iris: { nome: 'DRA. IRIS · HOLOGRAMA', cor: '#1E8C96', pal: 'iris', holo: true }, tome: { nome: 'ENG. TOMÉ · HOLOGRAMA', cor: '#B5542A', pal: 'tome', holo: true },
+  kai: { nome: 'PILOTA KAI · HOLOGRAMA', cor: '#6B4FC8', pal: 'kai', holo: true }, lumen: { nome: 'PROF. LUMEN · HOLOGRAMA', cor: '#2D8A4E', pal: 'lumen', holo: true }, zip: { nome: 'ZIP', cor: '#5A6592' },
+  ada: { nome: 'COMANDANTE ADA', cor: '#2E4A8A', pal: 'ada' }, iris_r: { nome: 'DRA. IRIS', cor: '#1E8C96', pal: 'iris' }, tome_r: { nome: 'ENG. TOMÉ', cor: '#B5542A', pal: 'tome' },
+  kai_r: { nome: 'PILOTA KAI', cor: '#6B4FC8', pal: 'kai' }, lumen_r: { nome: 'PROF. LUMEN', cor: '#2D8A4E', pal: 'lumen' },
 };
 const INTRO = [
   { quem: 'b1t', txt: 'Que bom ver você de pé, cadete Nova! Esta é a Baía de Criogenia. A tripulação inteira ainda dorme nas cápsulas.' },
@@ -2230,10 +2277,13 @@ const INTRO_MOD = [
   'Precisamos montar equipes de resgate. Aqui a ordem não importa: são combinações!',
   'O Núcleo de Pascal guarda a última chave de energia. Complete o triângulo e expanda o binômio.',
 ];
-const TRIPULACAO = ['a Comandante Ada', 'o Dr. Ravi, médico de bordo', 'a técnica Bia', 'o navegador Theo', 'o cozinheiro Gil'];
+const TRIPULACAO = ['a Comandante Ada', 'a Dra. Iris', 'o Eng. Tomé', 'a Pilota Kai', 'o Prof. Lumen'];
 const FLAVOR = {
-  P: (x, y) => `Aqui dorme ${TRIPULACAO[Math.max(0, PODS.indexOf(x + ',' + y)) % TRIPULACAO.length]}. O visor da cápsula pisca: AGUARDANDO NÚCLEO CENTRAL.`,
-  p: 'Uma planta hidropônica. As folhas se viram para a luz… quando tem luz.',
+  P: (x, y) => {
+    const quem = TRIPULACAO[Math.max(0, PODS.indexOf(x + ',' + y)) % TRIPULACAO.length];
+    return estado.final ? `Cápsula aberta e ainda gelada. Era aqui que dormia ${quem}. Visor: TRIPULANTE ACORDADO.` : `Aqui dorme ${quem}. O visor da cápsula pisca: AGUARDANDO NÚCLEO CENTRAL.`;
+  },
+  p: () => estado.final ? 'Uma planta hidropônica. Com o Núcleo online, as folhas estão viradas para as luzes novas.' : 'Uma planta hidropônica. As folhas se viram para a luz… quando tem luz.',
   L: 'Armário de equipamentos: capacetes, luvas e um macacão laranja igual ao seu.',
   k: 'Caixas de carga etiquetadas A, B e A ∩ B. Até as caixas desta estação gostam de conjuntos.',
   t: 'Um tablet aberto na mesa: “Lista de Matemática Discreta, entregar até sexta”. Alguém estava estudando antes da hibernação.',
@@ -2245,9 +2295,28 @@ const ZIP_FALAS = [
   'Bip! Já dei 2¹⁰ = 1.024 voltas neste salão. Perdi a conta depois disso.',
   'O Núcleo tem 11 anéis. Cada módulo que você conserta acende um. Bip bip!',
 ];
+const ZIP_FINAL = [
+  'Bip! A tripulação acordou. 5 pessoas × 2 pés = 10 pés sujando o meu chão. Bip bip!',
+  'Bip bop! Sem o CAOS, as minhas rotas de limpeza voltaram a ser funções bijetoras. Cada corredor, uma rotina!',
+  'Bip! O Núcleo está brilhando tanto que dá para ver o meu reflexo no chão. Obrigado, cadete!',
+];
+const totalEstrelas = () => MODULOS.reduce((s, m) => s + (estado.estrelas[m.id] || 0), 0);
+function falasCrew(n) {
+  const L = txt => ({ quem: n.id, txt }), est = totalEstrelas(), max = MODULOS.length * 3;
+  if (n.id === 'ada') return [
+    L('Comandante Ada. Em nome de toda a tripulação: obrigada, cadete Nova. Você e o B1T salvaram a Estação Ábaco.'),
+    L(est < max ? `O B1T diz que você tem ${est} de ${max} estrelas. Os terminais continuam abertos: refaça um módulo sem errar para ganhar as 3 estrelas.` : `${max} de ${max} estrelas. Ficha perfeita! Vou pedir uma medalha para você quando a nave de resgate chegar.`),
+    L('O sinal de resgate leva uns 40 minutos para chegar à Terra. Até lá, a estação é sua. Converse com a equipe!'),
+  ];
+  if (n.id === 'iris_r') return [L('Que estranho falar com você sem ser em holograma! Acordei com o censo da Habitação certinho.'), L('Lembra? |A ∪ B| = |A| + |B| − |A ∩ B|. Quem está nos dois conjuntos não pode ser contado duas vezes.')];
+  if (n.id === 'tome_r') return [L('Dormi com a Engenharia em pane e acordei com tudo funcionando. Que cadete!'), L('Injetora não repete destino, sobrejetora não deixa destino vazio, bijetora faz as duas coisas. E PA soma, PG multiplica.')];
+  if (n.id === 'kai_r') return [L('Os cargueiros já estão voando de novo. O Hangar não tem mais nenhum vírus.'), L('Quando a ordem importa, cada posição multiplica as opções. Com letras repetidas, divida pelas permutações das repetidas.')];
+  return [L('Prof. Lumen, agora em carne e osso. O Triângulo de Pascal está completo de novo!'), L('C(n, k) = C(n−1, k−1) + C(n−1, k). É a regra do triângulo escrita como fórmula.')];
+}
 function falasNPC(n) {
   const L = txt => ({ quem: n.id, txt });
-  if (n.id === 'zip') return [L(ZIP_FALAS[Math.floor(Math.random() * ZIP_FALAS.length)])];
+  if (n.real) return falasCrew(n);
+  if (n.id === 'zip') { const fs = estado.final ? ZIP_FINAL : ZIP_FALAS; return [L(fs[Math.floor(Math.random() * fs.length)])]; }
   if (n.id === 'caos') return [L('Hehehe… Então é você quem está consertando tudo? Meus vírus estão até tontos.'), L('Aqui no Hangar o jogo é contra mim. Use o terminal… se tiver coragem.')];
   if (n.id === 'iris') return barreiraCumprida('b')
     ? [L('A Ala de Habitação voltou ao normal. Obrigada, cadete! A minha versão de verdade continua na criogenia, mas este holograma está muito orgulhoso.')]
@@ -2282,6 +2351,8 @@ function sincronizarMundo() {
   const v = [[0, 1], [-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => ehChao(tile(x, y)) && !'bcd'.includes(tile(x, y))) || [p.x, p.y];
   Object.assign(mundo.b1t, { x: v[0], y: v[1], fx: v[0], fy: v[1], prog: 1, dir: p.dir });
   mundo.local = ''; mundo.iniciado = false;
+  posicionarCrew(false);
+  if (mundo.c) mundo.estatico = construirEstatico();
 }
 const posDe = e => ({ x: (e.fx + (e.x - e.fx) * e.prog) * TS, y: (e.fy + (e.y - e.fy) * e.prog) * TS });
 const bloqueado = () => dlg.ativo || mundo.ocupado || mundo.mini || !!mundo.foco || mundo.abrindo || telaAtual !== 'map';
@@ -2326,10 +2397,10 @@ function atualizarNPCs(dt) {
     n.espera -= dt; if (n.espera > 0) return;
     n.espera = 1.2 + Math.random() * 2.5;
     const d = pick(Object.keys(DIRS));
-    if (n.tipo === 'zip') {
+    if (n.area && !mundo.ocupado) {
       const [dx, dy] = DIRS[d], nx = n.x + dx, ny = n.y + dy;
       n.dir = d;
-      if (dentro(n.area, nx, ny) && podeAndar(nx, ny, n)) { n.fx = n.x; n.fy = n.y; n.x = nx; n.y = ny; n.prog = 0; }
+      if (dentro(n.area, nx, ny) && podeAndar(nx, ny, n)) { n.fx = n.x; n.fy = n.y; n.x = nx; n.y = ny; n.prog = 0; n.passo = (n.passo || 0) + 1; }
     } else if (n.tipo !== 'caos') n.dir = d;
   });
 }
@@ -2348,7 +2419,7 @@ function retrato(c, quem) {
   if (quem === 'b1t') desenharB1T(c, 2, 4, 0, 'down', true);
   else if (quem === 'caos') desenharCaos(c, 2, 2, 0, false);
   else if (quem === 'zip') desenharZip(c, 2, 0, 0);
-  else c.drawImage(sprite(quem, 'down', 0, quem !== 'nova'), 2, 3);
+  else { const q = QUEM[quem] || {}; c.drawImage(sprite(q.pal || 'nova', 'down', 0, !!q.holo), 2, 3); }
 }
 function mostrarLinha() {
   const l = dlg.fila[dlg.i], q = QUEM[l.quem] || QUEM.sis;
@@ -2406,8 +2477,83 @@ async function usarTerminal(i) {
 async function usarNucleo() {
   const n = restaurados(), total = MODULOS.length;
   if (n < total) return falar([{ quem: 'b1t', txt: `O Núcleo Central só religa com os ${total} módulos online. Agora: ${n}/${total}. Cada anel aceso ao redor dele é um módulo restaurado.` }]);
+  if (estado.final) {
+    const r = await falar([{ quem: 'b1t', txt: 'Núcleo estável em 100%. Os 11 anéis giram sem nenhuma contradição. Quer rever a transmissão para a Terra?' }], ['Ver transmissão', 'Agora não']);
+    if (r === 0) { mundo.segura = []; religarNucleo(); }
+    return;
+  }
   const r = await falar([{ quem: 'b1t', txt: 'Os 11 anéis estão acesos! É agora, cadete. A tripulação e a Terra estão esperando.' }], ['Religar o Núcleo', 'Ainda não']);
-  if (r === 0) { mundo.segura = []; religarNucleo(); }
+  if (r === 0) { mundo.segura = []; cenaFinal(); }
+}
+/* ---------- cena final: Núcleo religa, CAOS some, tripulação acorda ---------- */
+const NUCLEO_PX = { x: 24 * TS, y: 18 * TS };
+function faiscas(x, y, n, cores, forca = 60) {
+  for (let k = 0; k < n; k++) { const a = Math.random() * 7, v = forca * (.4 + Math.random()); mundo.part.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, vida: .7 + Math.random() * .9, cor: pick(cores) }); }
+}
+async function cenaFinal() {
+  if (mundo.ocupado) return;
+  mundo.ocupado = true; mundo.segura = [];
+  const ger = mundo.ger, vivo = () => { if (ger !== mundo.ger) throw 'cancelado'; };
+  const f = async (...a) => { const r = await falar(...a); vivo(); return r; };
+  const pausa = async ms => { await espera(ms); vivo(); };
+  try {
+    // 1. o Núcleo carrega
+    mundo.foco = { ...NUCLEO_PX }; mundo.carga = mundo.t;
+    for (let k = 0; k < 14; k++) tom(196 + k * 55, .16, 'square', k * .11, .035);
+    await pausa(1700);
+    // 2. explosão de luz que percorre a estação
+    mundo.carga = null; mundo.flash = mundo.t;
+    faiscas(NUCLEO_PX.x, NUCLEO_PX.y, 70, ['#FFFFFF', '#C8FAFF', '#4DD6E0', '#F6B54A'], 90);
+    [523, 659, 784, 1047, 1319].forEach((fr, k) => tom(fr, .5, 'triangle', k * .05, .09));
+    await pausa(1500);
+    // 3. o CAOS aparece pela última vez e se desfaz
+    mundo.caosFim = { x: NUCLEO_PX.x + 40, y: NUCLEO_PX.y - 34, t0: mundo.t, sai: null };
+    tom(140, .5, 'sawtooth', 0, .06);
+    await pausa(700);
+    await f([
+      { quem: 'caos', txt: 'NÃO! Onze anéis acesos? Tudo… consistente… nenhuma contradição…' },
+      { quem: 'caos', txt: 'Não existe bagunça que resista a tanta lógica. Eu… vou… me… desfragmentar…' },
+    ]);
+    mundo.caosFim.sai = mundo.t;
+    faiscas(mundo.caosFim.x + 8, mundo.caosFim.y + 8, 40, ['#7B3FC4', '#B98AFF', '#FF4FD8', '#FF4F6B'], 70);
+    [400, 300, 220, 150, 100].forEach((fr, k) => tom(fr, .22, 'sawtooth', k * .12, .05));
+    await pausa(1500);
+    mundo.caosFim = null;
+    await f([{ quem: 'b1t', txt: 'O CAOS foi apagado da rede! Energia em 100%. Iniciando o despertar da tripulação…' }]);
+    // 4. Baía de Criogenia: as cápsulas abrem
+    mundo.foco = { x: 4.5 * TS + 8, y: 24 * TS };
+    await pausa(1400);
+    estado.final = true; salvar();
+    posicionarCrew(true); mundo.estatico = construirEstatico();
+    PODS.forEach(k => { const [x, y] = k.split(',').map(Number); faiscas(x * TS + 8, y * TS + 6, 14, ['#FFFFFF', '#C8FAFF', '#B5F4F8'], 35); });
+    for (let k = 0; k < 6; k++) tom(1800 - k * 180, .09, 'sawtooth', k * .05, .02);
+    tom(880, .3, 'sine', .4, .07); tom(1175, .4, 'sine', .55, .07);
+    await pausa(1300);
+    await f([
+      { quem: 'ada', txt: 'Ugh… quanto tempo a gente dormiu? As luzes… o Núcleo está online!' },
+      { quem: 'iris_r', txt: 'Estou ouvindo o meu próprio holograma no sistema. Parece que alguém consertou a estação inteira enquanto a gente dormia.' },
+      { quem: 'tome_r', txt: 'Todo mundo para os postos! Quero ver isso de perto.' },
+    ]);
+    // 5. de volta ao Núcleo: a comandante agradece
+    posicionarCrew(false);
+    const p = mundo.p, ada = CREW[0];
+    const livre = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2]].map(([dx, dy]) => [p.x + dx, p.y + dy]).find(([x, y]) => podeAndar(x, y, ada) && !(mundo.b1t.x === x && mundo.b1t.y === y));
+    if (livre) {
+      Object.assign(ada, { x: livre[0], y: livre[1], fx: livre[0], fy: livre[1], dir: livre[0] > p.x ? 'left' : livre[0] < p.x ? 'right' : livre[1] > p.y ? 'up' : 'down' });
+      p.dir = OPOSTO[ada.dir];
+    }
+    mundo.foco = null;
+    await pausa(900);
+    await f([
+      { quem: 'ada', txt: 'Cadete Nova! O B1T me contou tudo: conjuntos, relações, funções, sequências, contagem… onze módulos consertados só com matemática.' },
+      { quem: 'b1t', txt: 'Bip! Eu só segurei a lanterna. Quem resolveu tudo foi você, Nova.' },
+      { quem: 'ada', txt: 'Vamos mandar o sinal de resgate para a Terra. Esta transmissão leva o seu nome.' },
+    ]);
+    religarNucleo();
+  } catch (e) { if (e !== 'cancelado') throw e; } finally {
+    Object.assign(mundo, { carga: null, caosFim: null });
+    if (ger === mundo.ger) { mundo.ocupado = false; mundo.foco = null; }
+  }
 }
 function falarBarreira(ch) {
   const B = BARREIRAS[ch], k = B.mods.filter(modOk).length;
@@ -2532,7 +2678,7 @@ function desenhar() {
   NPCS.forEach(n => {
     if (!npcAtivo(n)) return;
     const q = posDe(n), sx = Math.round(q.x - cx), sy = Math.round(q.y - cy);
-    ents.push({ y: q.y, d: () => n.tipo === 'zip' ? desenharZip(c, sx, sy, t) : n.tipo === 'caos' ? desenharCaos(c, sx, sy - 4, t, true) : desenharPessoa(c, n, n.id, true, sx, sy, n.prog < 1) });
+    ents.push({ y: q.y, d: () => n.tipo === 'zip' ? desenharZip(c, sx, sy, t) : n.tipo === 'caos' ? desenharCaos(c, sx, sy - 4, t, true) : desenharPessoa(c, n, n.pal || n.id, !n.real, sx, sy, n.prog < 1) });
   });
   const b = mundo.b1t, qb = posDe(b), p = mundo.p, qp = posDe(p);
   ents.push({ y: qb.y - .5, d: () => desenharB1T(c, Math.round(qb.x - cx), Math.round(qb.y - cy) - 6, t, b.dir, false) });
@@ -2543,8 +2689,35 @@ function desenhar() {
     bolhas.push([Math.round(qp.x - cx) + 5, Math.round(qp.y - cy) - 15 + Math.round(Math.sin(t * 5)), '…']);
     if (Math.random() < .4) mundo.part.push({ x: qp.x + 4 + Math.random() * 8, y: qp.y - 6, vx: (Math.random() - .5) * 30, vy: -25 - Math.random() * 20, vida: .35, cor: pick(['#F6B54A', '#FFFFFF', '#8FF0F5']) });
   }
+  desenharEfeitosFinal(c, cx, cy, t);
   bolhas.forEach(([x, y, l]) => bolha(c, x, y, l));
   mundo.part.forEach(q => PX(c, q.cor, Math.round(q.x - cx), Math.round(q.y - cy), 2, 2));
+  if (mundo.flash != null) {
+    const k = (t - mundo.flash) / 1.4;
+    if (k < 1) { c.fillStyle = `rgba(235,252,255,${.85 * (1 - k) ** 2})`; c.fillRect(0, 0, VW, VH); }
+  }
+}
+function desenharEfeitosFinal(c, cx, cy, t) {
+  const nx = NUCLEO_PX.x - cx, ny = NUCLEO_PX.y - cy;
+  if (mundo.carga != null) {
+    const k = Math.min(1, (t - mundo.carga) / 1.7);
+    c.fillStyle = `rgba(200,250,255,${.12 + .25 * k})`; c.beginPath(); c.arc(nx, ny, 18 + 30 * k + Math.sin(t * 30) * 2, 0, 7); c.fill();
+    c.fillStyle = `rgba(255,255,255,${.25 + .5 * k})`; c.fillRect(nx - 1 - 2 * k, 0, 2 + 4 * k, ny);
+    for (let i = 0; i < 8; i++) { const a = t * (4 + 8 * k) + i * Math.PI / 4, r = 22 + 10 * k; PX(c, i % 2 ? '#F6B54A' : '#C8FAFF', Math.round(nx + Math.cos(a) * r), Math.round(ny + Math.sin(a) * r), 2, 2); }
+  }
+  if (mundo.flash != null) {
+    const k = (t - mundo.flash) / 1.6;
+    if (k < 1) { c.strokeStyle = `rgba(200,250,255,${1 - k})`; c.lineWidth = 3; c.beginPath(); c.arc(nx, ny, 10 + k * 260, 0, 7); c.stroke(); }
+  }
+  const z = mundo.caosFim;
+  if (z) {
+    const ent = Math.min(1, (t - z.t0) / .6), sai = z.sai == null ? 0 : Math.min(1, (t - z.sai) / 1.2);
+    const alfa = ent * (1 - sai), sx = Math.round(z.x - cx), sy = Math.round(z.y - cy - sai * 10);
+    if (alfa > 0) {
+      if (sai > 0) for (let k = 0; k < 4; k++) PX(c, k % 2 ? '#FF4FD8' : '#B98AFF', sx + Math.random() * 18 - 1, sy + Math.random() * 18, 2, 1);
+      desenharCaos(c, sx, sy, t, true, alfa);
+    }
+  }
 }
 function atualizarCamera(dt, snap) {
   const p = posDe(mundo.p), alvo = mundo.foco || { x: p.x + 8, y: p.y + 8 };
@@ -2660,9 +2833,9 @@ window.addEventListener('blur', () => { mundo.segura = []; mundo.correr = false;
    DEMO · partida curta da Ala de Habitação, sem gravar progresso
    ===================================================================== */
 function entrarDemo() {
-  demo.backup = { estrelas: estado.estrelas, pos: estado.pos, intro: estado.intro };
+  demo.backup = { estrelas: estado.estrelas, pos: estado.pos, intro: estado.intro, final: estado.final };
   demo.ativo = true; demo.inicio = demo.ultimo = Date.now();
-  Object.assign(estado, { estrelas: {}, pos: null, intro: false });
+  Object.assign(estado, { estrelas: {}, pos: null, intro: false, final: false });
   mundo.ger++; fecharDialogo(); mundo.ocupado = false;
   sincronizarMundo(); ir('map');
 }
