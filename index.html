@@ -350,6 +350,13 @@ button.pc:hover{border-color:var(--cyan)}
 .whud .corebar{width:56px; height:7px}
 .wbanner{position:absolute; top:8px; left:8px; max-width:62%; background:#F8F8F0; color:#202030; border:3px solid #3A4466; box-shadow:inset 0 0 0 2px #fff; border-radius:6px; padding:4px 10px; font-family:var(--f-mono); font-weight:800; font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; transform:translateY(-160%); transition:transform .3s ease; pointer-events:none}
 .wbanner.on{transform:none}
+.wcred{position:absolute; left:0; right:0; top:15%; text-align:center; pointer-events:none; padding:0 14px; opacity:0; transform:translateY(6px); transition:opacity .7s ease, transform .7s ease}
+.wcred.on{opacity:1; transform:none}
+.wcred-a{font-family:var(--f-mono); font-size:clamp(.6rem,2.2vw,.8rem); font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:#FFD98A; text-shadow:0 2px 0 #0B0F1E,0 0 10px #000}
+.wcred-b{font-family:var(--f-display); font-weight:800; font-size:clamp(1.05rem,4.6vw,1.9rem); line-height:1.15; color:#fff; text-shadow:0 3px 0 #0B0F1E,0 0 14px #000c; margin-top:4px; white-space:pre-line}
+.wcred.fim .wcred-b{font-size:clamp(2rem,9vw,3.6rem); letter-spacing:.12em; color:#FFD98A}
+.wpular{position:absolute; right:8px; bottom:6px; background:#0B1020c0; color:#CFD6EA; border:1px solid #CFD6EA80; border-radius:4px; font-family:var(--f-mono); font-size:.68rem; padding:3px 8px; cursor:pointer}
+.wwrap.cine .whud,.wwrap.cine .wbanner{opacity:0; transition:opacity .4s}
 .wdlg{position:absolute; left:6px; right:6px; bottom:6px; display:flex; gap:12px; align-items:flex-start; min-height:31%; background:#F8F8F0; color:#202030; border:3px solid #3A4466; box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #A9B3CE; border-radius:9px; padding:10px 34px 12px 12px; cursor:pointer; font-size:clamp(.78rem,2.4vw,1rem); line-height:1.38}
 .wface{flex:none; width:56px; height:56px; image-rendering:pixelated; border:2px solid #3A4466; border-radius:6px; background:#DDE3EF}
 .wwho{font-family:var(--f-mono); font-weight:800; font-size:.68rem; letter-spacing:.1em; margin-bottom:2px}
@@ -536,6 +543,8 @@ body.travado{overflow:hidden}
       <div class="wbanner" id="wBanner"></div>
       <div class="whud"><span id="wHudLbl">NÚCLEO</span><span id="coreTxt">0/11</span><div class="corebar"><i id="coreBar" style="width:0"></i></div></div>
       <div class="wchoice" id="wChoice" hidden></div>
+      <div class="wcred" id="wCred" aria-live="polite"><p class="wcred-a" id="wCredA"></p><p class="wcred-b" id="wCredB"></p></div>
+      <button class="wpular" id="wPular" hidden>Pular ›</button>
       <div class="wdlg" id="wDlg" hidden><canvas class="wface" id="wFace" width="20" height="20"></canvas><div style="flex:1"><div class="wwho" id="wWho"></div><p id="wTxt" aria-live="polite"></p></div><span class="wnext" id="wNext">▼</span></div>
       <div class="wmini" id="wMini" hidden>
         <p class="eyebrow">Mapa da estação</p>
@@ -2377,7 +2386,7 @@ function chegou() {
   const p = mundo.p; estado.pos = { x: p.x, y: p.y, dir: p.dir }; salvar(); checarLocal();
 }
 function atualizarJogador(dt) {
-  const p = mundo.p, b = mundo.b1t, dur = mundo.correr ? .11 : .2;
+  const p = mundo.p, b = mundo.b1t, dur = mundo.cine ? .34 : mundo.correr ? .11 : .2;
   if (b.prog < 1) b.prog = Math.min(1, b.prog + dt / dur);
   if (p.prog < 1) { p.prog = Math.min(1, p.prog + dt / dur); if (p.prog < 1) return; chegou(); }
   if (bloqueado()) return;
@@ -2395,7 +2404,7 @@ function atualizarJogador(dt) {
 function atualizarNPCs(dt) {
   NPCS.forEach(n => {
     if (n.prog < 1) { n.prog = Math.min(1, n.prog + dt / .32); return; }
-    if (dlg.ativo || !npcAtivo(n)) return;
+    if (dlg.ativo || !npcAtivo(n) || mundo.cine) return;
     n.espera -= dt; if (n.espera > 0) return;
     n.espera = 1.2 + Math.random() * 2.5;
     const d = pick(Object.keys(DIRS));
@@ -2551,11 +2560,105 @@ async function cenaFinal() {
       { quem: 'b1t', txt: 'Bip! Eu só segurei a lanterna. Quem resolveu tudo foi você, Nova.' },
       { quem: 'ada', txt: 'Vamos mandar o sinal de resgate para a Terra. Esta transmissão leva o seu nome.' },
     ]);
+    await creditosFinal(vivo);
     religarNucleo();
   } catch (e) { if (e !== 'cancelado') throw e; } finally {
     Object.assign(mundo, { carga: null, caosFim: null });
+    fimCine();
     if (ger === mundo.ger) { mundo.ocupado = false; mundo.foco = null; }
   }
+}
+
+/* ---------- créditos andando pela estação (estilo final de RPG de bolso) ---------- */
+// cada cena: onde a Nova começa, até onde anda, quem da tripulação aparece e o texto dos créditos
+const CENAS_CRED = [
+  { de: [3, 19], ate: [15, 19], dir: 'right', crew: { ada: null, iris_r: [12, 18, 'down'] }, a: 'Estação Ábaco', b: 'Uma aventura de\nMatemática Discreta' },
+  { de: [13, 7], ate: [31, 7], dir: 'right', crew: { tome_r: [27, 6, 'down'] }, a: 'Criação, arte e programação', b: 'Pedro Oliveira\n2510339' },
+  { de: [31, 19], ate: [44, 19], dir: 'right', crew: { kai_r: [41, 18, 'down'] }, a: 'Criação, arte e programação', b: 'Pedro Henrique\n2623946' },
+  { de: [34, 32], ate: [15, 32], dir: 'left', crew: { lumen_r: [19, 31, 'down'] }, a: 'Orientação', b: 'Prof. Caio Marques' },
+  { de: [3, 24], ate: [7, 24], dir: 'right', crew: {}, a: 'Matemática Discreta · Projeto Aplicado', b: 'UNIFOR' },
+];
+const RODA_NUCLEO = { ada: [21, 19, 'right'], tome_r: [20, 20, 'right'], iris_r: [26, 19, 'left'], kai_r: [27, 20, 'left'], lumen_r: [25, 21, 'left'] };
+// trilha: arpejo em dó maior, tocado só enquanto os créditos rolam
+const NOTA = n => 440 * 2 ** ((n - 69) / 12);
+const MELODIA = [72, 76, 79, 84, 83, 79, 76, 79, 74, 77, 81, 86, 84, 81, 77, 81, 76, 79, 83, 88, 86, 83, 79, 83, 77, 81, 84, 89, 88, 84, 79, 76];
+const BAIXO = [48, 48, 50, 50, 52, 52, 53, 55];
+function tocarTrilha() {
+  let i = 0; clearInterval(mundo.trilha);
+  mundo.trilha = setInterval(() => {
+    if (!mundo.cine) return clearInterval(mundo.trilha);
+    tom(NOTA(MELODIA[i % MELODIA.length]), .26, 'triangle', 0, .05);
+    if (i % 4 === 0) tom(NOTA(BAIXO[(i / 4 | 0) % BAIXO.length]), .9, 'sine', 0, .07);
+    i++;
+  }, 240);
+}
+function textoCred(a, b, fim) {
+  const el = $('#wCred'); el.classList.toggle('fim', !!fim);
+  if (a == null) { el.classList.remove('on'); return; }
+  $('#wCredA').textContent = a; $('#wCredB').textContent = b; el.classList.add('on');
+}
+function fimCine() {
+  mundo.cine = false; mundo.barras = 0; mundo.fade = 0; mundo.pularCred = false; clearInterval(mundo.trilha);
+  textoCred(null); $('#wPular').hidden = true; $('.wwrap').classList.remove('cine');
+}
+async function creditosFinal(vivo) {
+  const p = mundo.p, b = mundo.b1t;
+  const pular = () => { vivo(); if (mundo.pularCred) throw 'pular'; };
+  const pausa = async ms => { const fim = performance.now() + ms; while (performance.now() < fim) { await espera(40); pular(); } };
+  const animar = async (chave, de, ate, ms) => { const t0 = performance.now(); for (;;) { const k = Math.min(1, (performance.now() - t0) / ms); mundo[chave] = de + (ate - de) * k; if (k >= 1) break; await espera(30); pular(); } };
+  const colocar = (x, y, dir) => {
+    Object.assign(p, { x, y, fx: x, fy: y, prog: 1, dir });
+    const [dx, dy] = DIRS[dir], bx = x - dx, by = y - dy;
+    Object.assign(b, { x: bx, y: by, fx: bx, fy: by, prog: 1, dir });
+    atualizarCamera(0, true);
+  };
+  const passo = async dir => {
+    const [dx, dy] = DIRS[dir];
+    b.fx = b.x; b.fy = b.y; b.x = p.x; b.y = p.y; b.prog = 0; b.dir = dir;
+    p.dir = dir; p.fx = p.x; p.fy = p.y; p.x += dx; p.y += dy; p.prog = 0; p.passo++;
+    while (p.prog < 1) { await espera(25); pular(); }
+  };
+  const colocarCrew = mapa => CREW.forEach(n => {
+    const q = mapa[n.id];
+    if (q) Object.assign(n, { x: q[0], y: q[1], fx: q[0], fy: q[1], prog: 1, dir: q[2] });
+    else Object.assign(n, { x: 0, y: 0, fx: 0, fy: 0 }); // fora de cena
+  });
+  mundo.cine = true; mundo.pularCred = false; mundo.foco = null;
+  $('.wwrap').classList.add('cine'); $('#wPular').hidden = false;
+  try {
+    await animar('fade', 0, 1, 700);
+    await animar('barras', 0, 1, 10);
+    tocarTrilha();
+    for (const cena of CENAS_CRED) {
+      colocarCrew(cena.crew); colocar(cena.de[0], cena.de[1], cena.dir);
+      await animar('fade', 1, 0, 600);
+      textoCred(cena.a, cena.b);
+      const passos = Math.abs(cena.ate[0] - cena.de[0]) + Math.abs(cena.ate[1] - cena.de[1]);
+      for (let k = 0; k < passos; k++) {
+        await passo(cena.dir);
+        // quem está perto da rota se vira para a Nova
+        CREW.forEach(n => { if (n.x && Math.abs(n.x - p.x) <= 2 && Math.abs(n.y - p.y) <= 1) n.dir = n.x < p.x ? 'right' : n.x > p.x ? 'left' : n.y < p.y ? 'down' : 'up'; });
+      }
+      await pausa(500);
+      textoCred(null);
+      await animar('fade', 0, 1, 600);
+    }
+    // última cena: todos em volta do Núcleo
+    colocarCrew(RODA_NUCLEO); colocar(23, 24, 'up');
+    const zip = NPCS.find(n => n.id === 'zip'); Object.assign(zip, { x: 27, y: 14, fx: 27, fy: 14, prog: 1, dir: 'down' });
+    await animar('fade', 1, 0, 700);
+    textoCred('Elenco', 'Nova · B1T · Ada · Iris\nTomé · Kai · Lumen · ZIP');
+    for (let k = 0; k < 4; k++) await passo('up');
+    await pausa(1600);
+    textoCred(null); await pausa(800);
+    clearInterval(mundo.trilha);
+    [523, 659, 784, 1047].forEach((f, k) => tom(f, k === 3 ? 1.2 : .3, 'triangle', k * .16, .1));
+    textoCred('Obrigado por jogar', 'FIM', true);
+    await pausa(3200);
+    await animar('fade', 0, 1, 900);
+  } catch (e) { if (e !== 'pular') throw e; }
+  colocar(23, 19, 'up'); posicionarCrew(false);
+  fimCine();
 }
 function falarBarreira(ch) {
   const B = BARREIRAS[ch], k = B.mods.filter(modOk).length;
@@ -2698,6 +2801,9 @@ function desenhar() {
     const k = (t - mundo.flash) / 1.4;
     if (k < 1) { c.fillStyle = `rgba(235,252,255,${.85 * (1 - k) ** 2})`; c.fillRect(0, 0, VW, VH); }
   }
+  // créditos: faixas de cinema e fade para preto entre as cenas
+  if (mundo.barras > 0) { const h = Math.round(20 * mundo.barras); PX(c, '#000', 0, 0, VW, h); PX(c, '#000', 0, VH - h, VW, h); }
+  if (mundo.fade > 0) { c.fillStyle = `rgba(0,0,0,${Math.min(1, mundo.fade)})`; c.fillRect(0, 0, VW, VH); }
 }
 function desenharEfeitosFinal(c, cx, cy, t) {
   const nx = NUCLEO_PX.x - cx, ny = NUCLEO_PX.y - cy;
@@ -2722,7 +2828,7 @@ function desenharEfeitosFinal(c, cx, cy, t) {
   }
 }
 function atualizarCamera(dt, snap) {
-  const p = posDe(mundo.p), alvo = mundo.foco || { x: p.x + 8, y: p.y + 8 };
+  const p = posDe(mundo.p), alvo = mundo.foco || { x: p.x + 8, y: p.y + 8 - (mundo.cine ? 34 : 0) }; // nos créditos a Nova fica mais embaixo, longe do texto
   const tx = Math.max(0, Math.min(MW * TS - VW, alvo.x - VW / 2)), ty = Math.max(0, Math.min(MH * TS - VH, alvo.y - VH / 2));
   const k = snap ? 1 : mundo.foco ? Math.min(1, dt * 4) : Math.min(1, dt * 12);
   mundo.cam.x += (tx - mundo.cam.x) * k; mundo.cam.y += (ty - mundo.cam.y) * k;
@@ -2778,7 +2884,7 @@ function alternarMini() {
 /* ---------- controles: teclado, direcional e botões A/B ---------- */
 const TECLA_DIR = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 function botaoA() { if (mundo.mini) return alternarMini(); if (dlg.ativo) return avancar(); interagir(); }
-function botaoB() { if (mundo.mini) return alternarMini(); if (dlg.escolhendo) return escolher(dlg.opcoes.length - 1); if (dlg.ativo) avancar(); }
+function botaoB() { if (mundo.cine && !dlg.ativo) { mundo.pularCred = true; return; } if (mundo.mini) return alternarMini(); if (dlg.escolhendo) return escolher(dlg.opcoes.length - 1); if (dlg.ativo) avancar(); }
 function apertarDir(d) {
   if (dlg.escolhendo) { if (d === 'up' || d === 'down') moverEscolha(d === 'up' ? -1 : 1); return; }
   if (!mundo.segura.includes(d)) mundo.segura.push(d);
@@ -2828,6 +2934,7 @@ window.addEventListener('blur', () => { mundo.segura = []; mundo.correr = false;
   $('#wChoice').addEventListener('click', e => { const b = e.target.closest('.wopt'); if (b) { e.stopPropagation(); escolher(+b.dataset.k); } });
   $('#btnMini').onclick = () => { if (!dlg.ativo && !mundo.foco) alternarMini(); };
   $('#btnMiniFechar').onclick = () => { if (mundo.mini) alternarMini(); };
+  $('#wPular').onclick = () => { if (mundo.cine) mundo.pularCred = true; };
   $('#s-map').addEventListener('pointerup', e => { const b = e.target.closest('button'); if (b && !b.closest('.wwrap')) setTimeout(() => b.blur(), 0); });
 })();
 
