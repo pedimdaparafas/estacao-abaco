@@ -378,6 +378,9 @@ button.pc:hover{border-color:var(--cyan)}
 .abtn{width:60px; height:60px; border-radius:50%; background:#C83C5A; border:3px solid #0B0F1E; color:#fff; font-family:var(--f-mono); font-weight:800; font-size:1.15rem; box-shadow:0 4px 0 #0B0F1E; cursor:pointer; touch-action:none; margin-bottom:14px}
 .abtn.b{width:52px; height:52px; background:#5A6592; margin-bottom:0}
 .abtn.on{transform:translateY(3px); box-shadow:0 1px 0 #0B0F1E}
+html{-webkit-tap-highlight-color:transparent}
+.wctl,.wctl *{-webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none}
+.dbtn:focus,.abtn:focus,.dbtn:active,.abtn:active{outline:none}
 @media (max-width:560px){
   .whint,.wface{display:none}
   .wwrap{display:flex; flex-direction:column}
@@ -2645,6 +2648,7 @@ window.addEventListener('blur', () => { mundo.segura = []; mundo.correr = false;
     bB.addEventListener(ev, () => { bB.classList.remove('on'); mundo.correr = false; });
   });
   [bA, bB].forEach(b => b.addEventListener('click', e => { if (e.detail === 0) (b === bA ? botaoA : botaoB)(); }));
+  $('.wctl').addEventListener('contextmenu', e => e.preventDefault());
   $('#wDlg').addEventListener('click', () => { if (!dlg.escolhendo) avancar(); });
   $('#wChoice').addEventListener('click', e => { const b = e.target.closest('.wopt'); if (b) { e.stopPropagation(); escolher(+b.dataset.k); } });
   $('#btnMini').onclick = () => { if (!dlg.ativo && !mundo.foco) alternarMini(); };
