@@ -720,7 +720,8 @@ const estado = (() => {
 })();
 const DEMO_RODADAS = 2, DEMO_MODS = [0, 1, 2], DEMO_OCIOSO = 90, DEMO_AVISO = 20;
 const demo = { ativo: false, backup: null, inicio: 0, ultimo: Date.now() };
-const salvar = () => { if (!demo.ativo) armazenamento.gravar(CHAVE, JSON.stringify(estado)); };
+const vitrine = { ativo: false, backup: null }; // atalho #final: mostra a cena final sem gravar nada
+const salvar = () => { if (!demo.ativo && !vitrine.ativo) armazenamento.gravar(CHAVE, JSON.stringify(estado)); };
 
 /* =====================================================================
    SOM (Web Audio, sem arquivos; liga só depois do primeiro toque)
@@ -1804,6 +1805,7 @@ const TELAS = ['title', 'story', 'tutorial', 'map', 'log', 'mod', 'done', 'end',
 let telaAnterior = 'title', telaAtual = 'title';
 function ir(nome) {
   if (nome === 'title' && demo.ativo) sairDemo();
+  if (nome === 'title' && vitrine.ativo) sairVitrine();
   if (nome !== telaAtual) { telaAnterior = telaAtual; telaAtual = nome; }
   const sobre = nome === 'mod' || nome === 'done';
   TELAS.forEach(t => $('#s-' + t).hidden = !(t === nome || (sobre && t === 'map')));
@@ -3035,7 +3037,28 @@ function abrirResultados() {
   }, () => { clearTimeout(timer); $('#resStatus').textContent = 'As respostas não puderam ser lidas nesta visita.'; });
 }
 $('#btnRes').onclick = () => { sfx.tick(); abrirResultados(); };
-const verHash = () => { if (location.hash === '#resultados') abrirResultados(); };
+function entrarVitrine() {
+  if (vitrine.ativo) return;
+  if (demo.ativo) sairDemo();
+  vitrine.backup = JSON.parse(JSON.stringify({ estrelas: estado.estrelas, pos: estado.pos, intro: estado.intro, final: estado.final }));
+  vitrine.ativo = true;
+  const estrelas = {}; MODULOS.forEach(m => estrelas[m.id] = 3);
+  Object.assign(estado, { estrelas, pos: { x: 23, y: 19, dir: 'up' }, intro: true, final: false });
+  mundo.ger++; fecharDialogo();
+  Object.assign(mundo, { ocupado: false, foco: null, abrindo: false, usando: null, dissolve: {}, part: [] });
+  sincronizarMundo(); ir('map');
+  // começa pela pergunta do B1T: o toque em "Religar" também libera o som no navegador
+  setTimeout(() => { if (vitrine.ativo && telaAtual === 'map' && !estado.final && !dlg.ativo) usarNucleo(); }, 700);
+}
+function sairVitrine() {
+  vitrine.ativo = false; mundo.ger++; fecharDialogo();
+  Object.assign(mundo, { ocupado: false, foco: null, abrindo: false, usando: null, dissolve: {}, part: [], carga: null, caosFim: null, flash: null });
+  if (vitrine.backup) Object.assign(estado, vitrine.backup);
+  vitrine.backup = null;
+  sincronizarMundo();
+  if (location.hash === '#final') history.replaceState(null, '', location.pathname + location.search);
+}
+const verHash = () => { if (location.hash === '#resultados') abrirResultados(); else if (location.hash === '#final') { ligarAudio(); entrarVitrine(); } };
 window.addEventListener('hashchange', verHash);
 $('#resCsv').onclick = async () => {
   $('#resCsvErro').hidden = true;
